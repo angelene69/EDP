@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Balloon Popper Game - Night Mode</title>
+
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700&display=swap" rel="stylesheet">
+  <style>
+    body {
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+      background: linear-gradient(to top, #0d1b2a, #000000);
+      font-family: 'Orbitron', sans-serif;
+      text-align: center;
+      color: #f0f0f0;
+      letter-spacing: 1px;
+    }
+
+    body::before {
+      content: "";
+      position: absolute;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+      background: transparent url("https://www.transparenttextures.com/patterns/stardust.png") repeat;
+      opacity: 0.6;
+      z-index: -1;
+    }
+
+    #gameArea {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    .balloon {
+      position: absolute;
+      bottom: -100px;
+      width: 60px;
+      height: 80px;
+      border-radius: 50%;
+      cursor: pointer;
+      box-shadow: 0 0 12px rgba(255,255,255,0.4);
+      animation: floatUp 5s linear forwards, sway 2s ease-in-out infinite;
+    }
+
+    .speedBalloon {
+      box-shadow: 0 0 20px #00ffe5, 0 0 40px #00ffe5;
+      animation: floatUpFast 3.5s linear forwards, sway 1.5s ease-in-out infinite;
+    }
+
+    @keyframes floatUp {
+      from { transform: translateY(0); }
+      to { transform: translateY(-120vh); }
+    }
+
+    @keyframes floatUpFast {
+      from { transform: translateY(0); }
+      to { transform: translateY(-120vh); }
+    }
+
+    @keyframes sway {
+      0% { margin-left: 0; }
+      50% { margin-left: 15px; }
+      100% { margin-left: 0; }
+    }
+
+    #hud {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      width: 100%;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      background: rgba(0, 0, 0, 0.45);
+      padding: 15px 0;
+      font-size: 18px;
+      font-weight: bold;
+      color: #00ffea;
+      text-shadow: 0 0 8px rgba(0,255,234,0.7);
+    }
+
+    #hud div {
+      background: rgba(255,255,255,0.05);
+      padding: 8px 16px;
+      border-radius: 10px;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.5);
+      min-width: 120px;
+    }
+
+    #endScreen {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      background: rgba(20,20,30,0.95);
+      padding: 40px;
+      border-radius: 20px;
+      box-shadow: 0 8px 25px rgba(0,0,0,0.7);
+      display: none;
+      text-align: center;
+      animation: popIn 0.5s ease;
+      color: #00ffea;
+      text-shadow: 0 0 8px rgba(0,255,234,0.7);
+    }
+
+    #endScreen h2 {
+      margin-top: 0;
+      color: #00ffe5;
+      font-size: 32px;
+    }
+
+    #endScreen p {
+      font-size: 20px;
+      margin: 10px 0;
+    }
+
+    @keyframes popIn {
+      0% { transform: translate(-50%, -50%) scale(0.8); opacity: 0; }
+      100% { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+    }
+
+    button {
+      padding: 12px 25px;
+      font-size: 16px;
+      font-family: 'Orbitron', sans-serif;
+      border: none;
+      background: linear-gradient(to right, #0f2027, #203a43, #2c5364);
+      color: #00ffe5;
+      border-radius: 12px;
+      cursor: pointer;
+      text-shadow: 0 0 8px rgba(0,255,234,0.7);
+      transition: transform 0.2s ease, background 0.3s ease;
+    }
+
+    button:hover {
+      transform: scale(1.05);
+      background: linear-gradient(to right, #213741, #2b5876);
+    }
+  </style>
+</head>
+<body>
+  <div id="gameArea"></div>
+
+  <div id="hud">
+    <div>Score: <span id="score">0</span></div>
+    <div>High Score: <span id="highScore">0</span></div>
+  </div>
+
+  <div id="endScreen">
+    <h2>GAME OVER</h2>
+    <p>Your Score: <span id="finalScore">0</span></p>
+    <p>High Score: <span id="finalHighScore">0</span></p>
+    <button onclick="startGame()">RESTART</button>
+  </div>
+
+  <script>
+    let score = 0;
+    let balloonInterval;
+    let spawnRate = 1000;
+    let minRate = 400;
+    let gameOver = false;
+
+    const gameArea = document.getElementById("gameArea");
+    const scoreDisplay = document.getElementById("score");
+    const highScoreDisplay = document.getElementById("highScore");
+    const endScreen = document.getElementById("endScreen");
+    const finalScore = document.getElementById("finalScore");
+    const finalHighScore = document.getElementById("finalHighScore");
+
+    let highScore = localStorage.getItem("balloonHighScore") || 0;
+    highScoreDisplay.textContent = highScore;
+
+    function startGame() {
+      score = 0;
+      spawnRate = 1000;
+      gameOver = false;
+      scoreDisplay.textContent = score;
+      endScreen.style.display = "none";
+      gameArea.innerHTML = "";
+
+      spawnBalloons();
+    }
+
+    function spawnBalloons() {
+      if (gameOver) return;
+      createBalloon();
+
+      spawnRate = Math.max(minRate, spawnRate - 20);
+
+      balloonInterval = setTimeout(spawnBalloons, spawnRate);
+    }
+
+    function endGame() {
+      gameOver = true;
+      clearTimeout(balloonInterval);
+      gameArea.innerHTML = "";
+
+      if (score > highScore) {
+        highScore = score;
+        localStorage.setItem("balloonHighScore", highScore);
+      }
+
+      finalScore.textContent = score;
+      finalHighScore.textContent = highScore;
+      highScoreDisplay.textContent = highScore;
+      endScreen.style.display = "block";
+    }
+
+    function createBalloon() {
+      if (gameOver) return;
+
+      const balloon = document.createElement("div");
+      balloon.classList.add("balloon");
+
+      const isSpeedBalloon = Math.random() < 0.2;
+      if (isSpeedBalloon) {
+        balloon.classList.add("speedBalloon");
+        balloon.dataset.points = 2;
+        balloon.style.background = `radial-gradient(circle at 30% 30%, rgba(255,255,255,0.8), rgba(255,255,255,0) 40%), #00ffe5`;
+      } else {
+        balloon.dataset.points = 1;
+        balloon.style.background = `radial-gradient(circle at 30% 30%, rgba(255,255,255,0.6), rgba(255,255,255,0) 40%), ${getRandomColor()}`;
+      }
+
+      balloon.style.left = Math.random() * (window.innerWidth - 70) + "px";
+
+      balloon.addEventListener("click", () => {
+        if (!gameOver) {
+          score += parseInt(balloon.dataset.points);
+          scoreDisplay.textContent = score;
+          balloon.remove();
+        }
+      });
+
+      gameArea.appendChild(balloon);
+
+      setTimeout(() => {
+        if (balloon.parentNode && !gameOver) {
+          endGame();
+        }
+      }, isSpeedBalloon ? 3500 : 5000);
+    }
+
+    function getRandomColor() {
+      const colors = ["#ff4b5c", "#ffb400", "#4caf50", "#2196f3", "#9c27b0", "#ff69b4", "#ff5722"];
+      return colors[Math.floor(Math.random() * colors.length)];
+    }
+
+    startGame();
+  </script>
+</body>
+</html>
